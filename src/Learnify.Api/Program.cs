@@ -53,9 +53,21 @@ public class Program
             builder.Services.AddRateLimitingPolicies();
 
             // CORS
+            var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>()
+                ?? new[] { "http://localhost:3000", "http://localhost:5173", "https://localhost:3000" };
+
             builder.Services.AddCors(options =>
             {
-                options.AddPolicy("AllowAllOrigins", policy =>
+                options.AddPolicy("ProductionCors", policy =>
+                {
+                    policy.WithOrigins(allowedOrigins)
+                          .AllowAnyMethod()
+                          .AllowAnyHeader()
+                          .AllowCredentials();
+                });
+
+                // Keep development policy for fallback
+                options.AddPolicy("DevelopmentCors", policy =>
                 {
                     policy.AllowAnyOrigin()
                           .AllowAnyMethod()
@@ -137,7 +149,15 @@ public class Program
 
             app.UseStaticFiles();
             app.UseMiddleware<ExceptionHandlerMiddleware>();
-            app.UseCors("AllowAllOrigins");
+
+            // HTTPS redirection (except in development)
+            if (!app.Environment.IsDevelopment())
+            {
+                app.UseHttpsRedirection();
+                app.UseHsts();
+            }
+
+            app.UseCors(builder.Environment.IsDevelopment() ? "DevelopmentCors" : "ProductionCors");
             app.UseRateLimiter();
             app.UseAuthentication();
             app.UseAuthorization();

@@ -99,17 +99,28 @@ namespace Learnify.Api.Controllers
                 return Unauthorized("User not authenticated");
             }
 
-            // TODO: Add authorization check to ensure user owns this course
-            // For now, we'll let the command handler deal with authorization
+            // Authorization check: Ensure user is admin or course owner
+            var isAdmin = User.IsInRole("Admin");
+            var course = await _mediator.Send(new GetCourseByIdQuery(id));
+
+            if (course == null)
+            {
+                return NotFound();
+            }
+
+            if (!isAdmin && course.InstructorId != currentUserId)
+            {
+                return Forbid("Only course owners or administrators can update courses");
+            }
 
             var command = new UpdateCourseCommand(
-                id, 
-                request.Title, 
-                request.Description, 
-                request.Price, 
-                request.IsPublished, 
-                request.ThumbnailImageUrl, 
-                request.CategoryId, 
+                id,
+                request.Title,
+                request.Description,
+                request.Price,
+                request.IsPublished,
+                request.ThumbnailImageUrl,
+                request.CategoryId,
                 request.ThumbnailFile);
             await _mediator.Send(command);
 
